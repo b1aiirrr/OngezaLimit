@@ -1,0 +1,103 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+}
+
+model User {
+  id              String            @id @default(uuid())
+  email           String            @unique
+  name            String
+  paypalEmail     String?
+  tier            String            @default("STARTER") // STARTER | GROWTH | ENTERPRISE
+  createdAt       DateTime          @default(now())
+  updatedAt       DateTime          @updatedAt
+  documents       DocumentVault[]
+  trackingSyncs   TrackingSync[]
+  volumeSnapshots VolumeSnapshot[]
+  proxyProfile    ProxyProfile?
+  connections     PlatformConnection[]
+}
+
+model DocumentVault {
+  id              String    @id @default(uuid())
+  userId          String
+  user            User      @relation(fields: [userId], references: [id])
+  type            String    // GOV_ID | UTILITY_BILL | BANK_STATEMENT | BIZ_LICENSE
+  filename        String
+  fileSizeMB      Float
+  mimeType        String
+  issueDate       DateTime?
+  expiryDate      DateTime?
+  status          String    @default("PENDING") // PENDING | VALIDATED | FAILED | SUBMITTED
+  validationScore Int       @default(0)
+  issues          String?   // JSON array
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+}
+
+model TrackingSync {
+  id              String    @id @default(uuid())
+  userId          String
+  user            User      @relation(fields: [userId], references: [id])
+  platform        String    // SHOPIFY | WOOCOMMERCE
+  platformOrderId String
+  paypalOrderId   String?
+  paypalCaptureId String?
+  carrier         String
+  trackingNumber  String
+  trackingUrl     String?
+  deliveryStatus  String    @default("PENDING") // PENDING | IN_TRANSIT | DELIVERED | FAILED
+  syncStatus      String    @default("QUEUED")  // QUEUED | SUBMITTED | CONFIRMED | ERROR
+  syncError       String?
+  submittedAt     DateTime?
+  deliveredAt     DateTime?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  @@unique([platform, platformOrderId, trackingNumber])
+}
+
+model PlatformConnection {
+  id            String   @id @default(uuid())
+  userId        String
+  user          User     @relation(fields: [userId], references: [id])
+  platform      String   // SHOPIFY | WOOCOMMERCE
+  storeDomain   String
+  isActive      Boolean  @default(true)
+  lastSyncAt    DateTime?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  @@unique([userId, platform, storeDomain])
+}
+
+model VolumeSnapshot {
+  id        String   @id @default(uuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id])
+  date      DateTime
+  volume    Float
+  txCount   Int
+  alertZone String   @default("GREEN") // GREEN | YELLOW | ORANGE | RED
+  createdAt DateTime @default(now())
+
+  @@unique([userId, date])
+}
+
+model ProxyProfile {
+  id            String   @id @default(uuid())
+  userId        String   @unique
+  user          User     @relation(fields: [userId], references: [id])
+  proxyHost     String
+  proxyPort     Int
+  proxyType     String   @default("RESIDENTIAL")
+  geoCity       String?
+  geoCountry    String
+  stickySession String?
+  isActive      Boolean  @default(true)
+  lastRotatedAt DateTime @default(now())
+  createdAt     DateTime @default(now())
+}
